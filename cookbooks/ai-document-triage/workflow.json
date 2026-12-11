@@ -1,0 +1,99 @@
+{
+  "prefix": "AIT",
+  "start_node_id": "doc_intake",
+  "nodes": [
+    {
+      "id": "doc_intake",
+      "name": "Document Intake",
+      "type": "collect_input",
+      "config": {
+        "label": "Document Input",
+        "fields": [
+          {
+            "name": "document_title",
+            "type": "string",
+            "label": "Title",
+            "required": true
+          },
+          {
+            "name": "raw_text",
+            "type": "textarea",
+            "label": "Document Text",
+            "required": true
+          }
+        ]
+      },
+      "transitions": {
+        "default": "llm_extract"
+      }
+    },
+    {
+      "id": "llm_extract",
+      "name": "Extract Risks & Category (BYOK)",
+      "type": "llm_request",
+      "config": {
+        "provider": "openai",
+        "model_override": "gpt-4o-mini",
+        "auth_secret_name": "OPENAI_API_KEY",
+        "prompt": "Classify this document and list key commercial risks as JSON: {{initial_payload.raw_text}}",
+        "result_key": "ai_triage"
+      },
+      "transitions": {
+        "default": "human_verify"
+      }
+    },
+    {
+      "id": "human_verify",
+      "name": "Human Verification",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Confirm & Send",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Discard",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "send_result",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "send_result",
+      "name": "Send Triage Result",
+      "type": "outbound_webhook",
+      "config": {
+        "url": "https://api.example.com/triage",
+        "method": "POST",
+        "payload_mapping": {
+          "title": "initial_payload.document_title",
+          "ai_triage": "step_results.ai_triage"
+        }
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Completed",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Discarded",
+      "type": "end"
+    }
+  ]
+}

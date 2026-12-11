@@ -1,0 +1,115 @@
+{
+  "prefix": "PTO",
+  "start_node_id": "leave_request",
+  "nodes": [
+    {
+      "id": "leave_request",
+      "name": "Request Time Off",
+      "type": "collect_input",
+      "config": {
+        "label": "Time Off Request",
+        "fields": [
+          {
+            "name": "absence_from",
+            "type": "date",
+            "label": "From",
+            "required": true
+          },
+          {
+            "name": "absence_to",
+            "type": "date",
+            "label": "To",
+            "required": true
+          },
+          {
+            "name": "absence_days",
+            "type": "number",
+            "label": "Workdays",
+            "formula": "workdays(absence_from, absence_to)"
+          },
+          {
+            "name": "leave_type",
+            "type": "select",
+            "label": "Type",
+            "required": true,
+            "options": {
+              "choices": [
+                {
+                  "value": "Vacation",
+                  "label": "Vacation"
+                },
+                {
+                  "value": "Sick",
+                  "label": "Sick"
+                }
+              ]
+            }
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "label": "Reason"
+          }
+        ]
+      },
+      "transitions": {
+        "default": "manager_approval"
+      }
+    },
+    {
+      "id": "manager_approval",
+      "name": "Manager Approval",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "manager",
+          "of_member_id": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "notify_employee",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "notify_employee",
+      "name": "Notify Employee",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "Your {{initial_payload.leave_type}} request was approved."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Approved",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

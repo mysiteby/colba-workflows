@@ -1,0 +1,177 @@
+{
+  "prefix": "KSEF",
+  "start_node_id": "invoice_intake",
+  "nodes": [
+    {
+      "id": "invoice_intake",
+      "name": "Invoice Intake",
+      "type": "collect_input",
+      "config": {
+        "label": "KSeF Invoice Data",
+        "fields": [
+          {
+            "name": "buyer_name",
+            "type": "string",
+            "label": "Buyer Legal Name",
+            "required": true
+          },
+          {
+            "name": "buyer_nip",
+            "type": "string",
+            "label": "Buyer NIP",
+            "required": true
+          },
+          {
+            "name": "invoice_number",
+            "type": "string",
+            "label": "Invoice Number",
+            "required": true
+          },
+          {
+            "name": "issue_date",
+            "type": "date",
+            "label": "Issue Date",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "type": "select",
+            "label": "Currency",
+            "required": true,
+            "options": {
+              "choices": [
+                {
+                  "value": "PLN",
+                  "label": "PLN"
+                },
+                {
+                  "value": "EUR",
+                  "label": "EUR"
+                }
+              ]
+            }
+          },
+          {
+            "name": "total_net",
+            "type": "number",
+            "label": "Total Net",
+            "required": true
+          },
+          {
+            "name": "vat_amount",
+            "type": "number",
+            "label": "VAT Amount",
+            "required": true
+          },
+          {
+            "name": "total_gross",
+            "type": "number",
+            "label": "Total Gross",
+            "formula": "total_net + vat_amount"
+          }
+        ]
+      },
+      "transitions": {
+        "default": "amount_gate"
+      }
+    },
+    {
+      "id": "amount_gate",
+      "name": "Requires Finance Approval?",
+      "type": "condition",
+      "config": {
+        "field": "total_gross",
+        "operator": ">",
+        "value": 10000
+      },
+      "transitions": {
+        "true": "finance_approval",
+        "false": "submit_ksef"
+      }
+    },
+    {
+      "id": "finance_approval",
+      "name": "Finance Approval",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "manager",
+          "of_member_id": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve for KSeF",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "submit_ksef",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "submit_ksef",
+      "name": "Submit e-Invoice to KSeF",
+      "type": "action",
+      "config": {
+        "action_type": "integration",
+        "provider": "colba",
+        "action": "submit_ksef_invoice",
+        "result_key": "ksef_result",
+        "inputs": {
+          "invoice": {
+            "invoice_number": "{{initial_payload.invoice_number}}",
+            "issue_date": "{{initial_payload.issue_date}}",
+            "currency": "{{initial_payload.currency}}",
+            "buyer": {
+              "name": "{{initial_payload.buyer_name}}",
+              "nip": "{{initial_payload.buyer_nip}}",
+              "country_code": "PL"
+            },
+            "total_net": "{{initial_payload.total_net}}",
+            "total_vat": "{{initial_payload.vat_amount}}",
+            "total_gross": "{{initial_payload.total_gross}}"
+          }
+        }
+      },
+      "transitions": {
+        "default": "notify_upo"
+      }
+    },
+    {
+      "id": "notify_upo",
+      "name": "Notify Accounting (UPO Ready)",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "KSeF invoice {{initial_payload.invoice_number}} submitted."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Submitted to KSeF",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

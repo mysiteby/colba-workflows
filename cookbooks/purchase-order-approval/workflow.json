@@ -1,0 +1,197 @@
+{
+  "prefix": "PO",
+  "start_node_id": "po_form",
+  "nodes": [
+    {
+      "id": "po_form",
+      "name": "Purchase Order Request",
+      "type": "collect_input",
+      "config": {
+        "label": "PO Details",
+        "fields": [
+          {
+            "name": "vendor_name",
+            "type": "string",
+            "label": "Vendor",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "type": "select",
+            "label": "Currency",
+            "required": true,
+            "options": {
+              "choices": [
+                {
+                  "value": "PLN",
+                  "label": "PLN"
+                },
+                {
+                  "value": "EUR",
+                  "label": "EUR"
+                },
+                {
+                  "value": "USD",
+                  "label": "USD"
+                }
+              ]
+            }
+          },
+          {
+            "name": "line_items",
+            "type": "array",
+            "label": "Line Items",
+            "required": true,
+            "columns": [
+              {
+                "name": "description",
+                "type": "string",
+                "label": "Description"
+              },
+              {
+                "name": "qty",
+                "type": "number",
+                "label": "Qty"
+              },
+              {
+                "name": "unit_price",
+                "type": "number",
+                "label": "Unit Price"
+              },
+              {
+                "name": "row_total",
+                "type": "number",
+                "label": "Row Total",
+                "formula": "qty * unit_price"
+              }
+            ]
+          },
+          {
+            "name": "total_amount",
+            "type": "number",
+            "label": "Total Amount",
+            "formula": "sum(line_items.row_total)"
+          }
+        ]
+      },
+      "transitions": {
+        "default": "manager_review"
+      }
+    },
+    {
+      "id": "manager_review",
+      "name": "Manager Review",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "manager",
+          "of_member_id": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "budget_gate",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "budget_gate",
+      "name": "High Value PO?",
+      "type": "condition",
+      "config": {
+        "field": "total_amount",
+        "operator": ">",
+        "value": 5000
+      },
+      "transitions": {
+        "true": "finance_review",
+        "false": "create_po_doc"
+      }
+    },
+    {
+      "id": "finance_review",
+      "name": "Finance Review",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "job_title",
+          "ids": [
+            "CFO",
+            "Accountant"
+          ]
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "create_po_doc",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "create_po_doc",
+      "name": "Create Purchase Order",
+      "type": "action",
+      "config": {
+        "action_type": "integration",
+        "provider": "colba",
+        "action": "create_document",
+        "document_type": "PURCHASE_ORDER",
+        "result_key": "po_id"
+      },
+      "transitions": {
+        "default": "erp_webhook"
+      }
+    },
+    {
+      "id": "erp_webhook",
+      "name": "Notify ERP",
+      "type": "outbound_webhook",
+      "config": {
+        "url": "https://api.example.com/purchase-orders",
+        "method": "POST",
+        "payload_mapping": {
+          "po_id": "step_results.po_id",
+          "vendor_name": "initial_payload.vendor_name",
+          "total_amount": "initial_payload.total_amount"
+        }
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "PO Issued",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

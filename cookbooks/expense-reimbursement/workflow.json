@@ -1,0 +1,115 @@
+{
+  "prefix": "EXP",
+  "start_node_id": "expense_form",
+  "nodes": [
+    {
+      "id": "expense_form",
+      "name": "Expense Claim",
+      "type": "collect_input",
+      "config": {
+        "label": "Expense Claim",
+        "fields": [
+          {
+            "name": "purpose",
+            "type": "string",
+            "label": "Business Purpose",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "type": "string",
+            "label": "Currency",
+            "required": true
+          },
+          {
+            "name": "receipt",
+            "type": "file",
+            "label": "Receipts"
+          },
+          {
+            "name": "items",
+            "type": "array",
+            "label": "Expense Items",
+            "required": true,
+            "columns": [
+              {
+                "name": "description",
+                "type": "string",
+                "label": "Description"
+              },
+              {
+                "name": "amount",
+                "type": "number",
+                "label": "Amount"
+              }
+            ]
+          },
+          {
+            "name": "total_amount",
+            "type": "number",
+            "label": "Total",
+            "formula": "sum(items.amount)"
+          }
+        ]
+      },
+      "transitions": {
+        "default": "manager_approval"
+      }
+    },
+    {
+      "id": "manager_approval",
+      "name": "Manager Approval",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "manager",
+          "of_member_id": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "notify_payroll",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "notify_payroll",
+      "name": "Notify Initiator",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "Expense claim approved for {{initial_payload.total_amount}} {{initial_payload.currency}}."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Approved",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

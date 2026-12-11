@@ -1,0 +1,103 @@
+{
+  "prefix": "BILL",
+  "start_node_id": "bill_intake",
+  "nodes": [
+    {
+      "id": "bill_intake",
+      "name": "Submit Vendor Bill",
+      "type": "collect_input",
+      "config": {
+        "label": "Vendor Bill",
+        "fields": [
+          {
+            "name": "bill_file",
+            "type": "file",
+            "label": "Bill PDF/Image"
+          },
+          {
+            "name": "vendor_name",
+            "type": "string",
+            "label": "Vendor Name",
+            "required": true
+          },
+          {
+            "name": "bill_number",
+            "type": "string",
+            "label": "Bill Number",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "type": "string",
+            "label": "Currency",
+            "required": true
+          },
+          {
+            "name": "total_amount",
+            "type": "number",
+            "label": "Total Amount",
+            "required": true
+          }
+        ]
+      },
+      "transitions": {
+        "default": "finance_approval"
+      }
+    },
+    {
+      "id": "finance_approval",
+      "name": "Finance Approval",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "job_title",
+          "ids": [
+            "Accountant"
+          ]
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "post_bill",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "post_bill",
+      "name": "Post Bill Document",
+      "type": "action",
+      "config": {
+        "action_type": "integration",
+        "provider": "colba",
+        "action": "create_document",
+        "document_type": "BILL",
+        "result_key": "bill_id"
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Bill Posted",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

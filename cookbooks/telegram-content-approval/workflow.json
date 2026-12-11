@@ -1,0 +1,99 @@
+{
+  "prefix": "PUB",
+  "start_node_id": "topic_intake",
+  "nodes": [
+    {
+      "id": "topic_intake",
+      "name": "Topic Brief",
+      "type": "collect_input",
+      "config": {
+        "label": "Publication Brief",
+        "fields": [
+          {
+            "name": "topic",
+            "type": "string",
+            "label": "Topic",
+            "required": true
+          },
+          {
+            "name": "audience",
+            "type": "string",
+            "label": "Target Audience",
+            "required": true
+          }
+        ]
+      },
+      "transitions": {
+        "default": "llm_draft"
+      }
+    },
+    {
+      "id": "llm_draft",
+      "name": "Draft Post (BYOK LLM)",
+      "type": "llm_request",
+      "config": {
+        "provider": "google",
+        "model_override": "gemini-2.5-flash",
+        "auth_secret_name": "GEMINI_API_KEY",
+        "prompt": "Write a concise technical announcement on '{{initial_payload.topic}}' for {{initial_payload.audience}}.",
+        "result_key": "draft_copy"
+      },
+      "transitions": {
+        "default": "editorial_approval"
+      }
+    },
+    {
+      "id": "editorial_approval",
+      "name": "Editorial Approval",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "initiator"
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Publish",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "publish_webhook",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "publish_webhook",
+      "name": "Publish via Webhook",
+      "type": "outbound_webhook",
+      "config": {
+        "url": "https://api.example.com/publish",
+        "method": "POST",
+        "payload_mapping": {
+          "topic": "initial_payload.topic",
+          "copy": "step_results.draft_copy"
+        }
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Published",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "prefix": "SYNC",
+  "start_node_id": "sync_params",
+  "nodes": [
+    {
+      "id": "sync_params",
+      "name": "Sync Parameters",
+      "type": "collect_input",
+      "config": {
+        "label": "External Sync",
+        "fields": [
+          {
+            "name": "external_job_type",
+            "type": "string",
+            "label": "Job Type",
+            "required": true
+          },
+          {
+            "name": "period",
+            "type": "string",
+            "label": "Period (YYYY-MM)",
+            "required": true
+          }
+        ]
+      },
+      "transitions": {
+        "default": "trigger_job"
+      }
+    },
+    {
+      "id": "trigger_job",
+      "name": "Trigger External Job",
+      "type": "outbound_webhook",
+      "config": {
+        "url": "https://api.example.com/jobs",
+        "method": "POST",
+        "payload_mapping": {
+          "job_type": "initial_payload.external_job_type",
+          "period": "initial_payload.period"
+        }
+      },
+      "transitions": {
+        "default": "await_callback"
+      }
+    },
+    {
+      "id": "await_callback",
+      "name": "Wait for Completion Callback",
+      "type": "wait_for_callback",
+      "config": {
+        "result_key": "callback_payload"
+      },
+      "transitions": {
+        "default": "notify_complete"
+      }
+    },
+    {
+      "id": "notify_complete",
+      "name": "Notify Sync Complete",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "External job {{initial_payload.external_job_type}} finished."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Synced",
+      "type": "end"
+    }
+  ]
+}

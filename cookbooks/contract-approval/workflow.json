@@ -1,0 +1,108 @@
+{
+  "prefix": "CTR",
+  "start_node_id": "contract_intake",
+  "nodes": [
+    {
+      "id": "contract_intake",
+      "name": "Contract Submission",
+      "type": "collect_input",
+      "config": {
+        "label": "Contract Details",
+        "fields": [
+          {
+            "name": "counterparty",
+            "type": "string",
+            "label": "Counterparty",
+            "required": true
+          },
+          {
+            "name": "contract_value",
+            "type": "number",
+            "label": "Contract Value",
+            "required": true
+          },
+          {
+            "name": "summary",
+            "type": "textarea",
+            "label": "Summary",
+            "required": true
+          },
+          {
+            "name": "contract_file",
+            "type": "file",
+            "label": "Contract PDF"
+          }
+        ]
+      },
+      "transitions": {
+        "default": "legal_review"
+      }
+    },
+    {
+      "id": "legal_review",
+      "name": "Legal Review",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "job_title",
+          "ids": [
+            "Legal Counsel"
+          ]
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve",
+            "style": "success"
+          },
+          {
+            "id": "revise",
+            "label": "Request Revision",
+            "style": "warning"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "notify_approved",
+        "revise": {
+          "target": "contract_intake",
+          "loopback": true
+        },
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "notify_approved",
+      "name": "Notify Legal Approval",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "Contract with {{initial_payload.counterparty}} approved."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Approved",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}

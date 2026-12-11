@@ -1,0 +1,115 @@
+{
+  "prefix": "VND",
+  "start_node_id": "vendor_intake",
+  "nodes": [
+    {
+      "id": "vendor_intake",
+      "name": "Vendor Details",
+      "type": "collect_input",
+      "config": {
+        "label": "New Vendor",
+        "fields": [
+          {
+            "name": "legal_name",
+            "type": "string",
+            "label": "Legal Name",
+            "required": true
+          },
+          {
+            "name": "tax_id",
+            "type": "string",
+            "label": "Tax ID / NIP",
+            "required": true
+          },
+          {
+            "name": "iban",
+            "type": "string",
+            "label": "IBAN",
+            "required": true
+          },
+          {
+            "name": "contact_email",
+            "type": "string",
+            "label": "Billing Email",
+            "required": true
+          }
+        ]
+      },
+      "transitions": {
+        "default": "compliance_approval"
+      }
+    },
+    {
+      "id": "compliance_approval",
+      "name": "Compliance & Finance Review",
+      "type": "approval_request",
+      "config": {
+        "strategy": "any",
+        "assignment_target": {
+          "type": "job_title",
+          "ids": [
+            "Accountant",
+            "Compliance Officer"
+          ]
+        },
+        "actions": [
+          {
+            "id": "approved",
+            "label": "Approve Vendor",
+            "style": "success"
+          },
+          {
+            "id": "rejected",
+            "label": "Reject",
+            "style": "danger"
+          }
+        ]
+      },
+      "transitions": {
+        "approved": "register_vendor",
+        "rejected": "end_rejected"
+      }
+    },
+    {
+      "id": "register_vendor",
+      "name": "Register Vendor in Colba",
+      "type": "action",
+      "config": {
+        "action_type": "integration",
+        "provider": "colba",
+        "action": "create_vendor",
+        "result_key": "vendor_id"
+      },
+      "transitions": {
+        "default": "notify_requester"
+      }
+    },
+    {
+      "id": "notify_requester",
+      "name": "Notify Requester",
+      "type": "notification",
+      "config": {
+        "recipients": [
+          {
+            "type": "role",
+            "id": "initiator"
+          }
+        ],
+        "message": "Vendor {{initial_payload.legal_name}} onboarded."
+      },
+      "transitions": {
+        "default": "end_done"
+      }
+    },
+    {
+      "id": "end_done",
+      "name": "Vendor Onboarded",
+      "type": "end"
+    },
+    {
+      "id": "end_rejected",
+      "name": "Rejected",
+      "type": "end"
+    }
+  ]
+}
